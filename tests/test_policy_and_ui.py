@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.security.hashing import sha256_hex
-from test_phase3_to_6_mail_crypto import _b64, _create_approved_user, _csrf, _gen_identity, _wrap_cek
+from tests.test_phase3_to_6_mail_crypto import _b64, _create_approved_user, _csrf, _gen_identity, _wrap_cek
 
 
 def _admin():
@@ -101,3 +101,4 @@ def test_layout_hardening_rules_present(client):
         assert rule in css
     for page in ("/login.html", "/register.html", "/dashboard.html", "/admin.html", "/"):
         assert 'name="viewport"' in client.get(page).text
+

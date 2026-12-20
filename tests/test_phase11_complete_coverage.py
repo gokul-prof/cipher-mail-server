@@ -1,7 +1,7 @@
 import os
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-
+from tests.test_phase3_to_6_mail_crypto import _b64, _csrf, _gen_identity, _wrap_cek
 from app.config import settings
 from app.main import app
 from app.models import SecurityAlert, VaultItem

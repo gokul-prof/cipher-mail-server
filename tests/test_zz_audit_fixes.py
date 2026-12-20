@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.main import app
 from app.models import SecurityAlert, User
 from app.security.hashing import sha256_hex
-from test_phase3_to_6_mail_crypto import _b64, _create_approved_user, _csrf, _gen_identity, _wrap_cek
+from tests.test_phase3_to_6_mail_crypto import _b64, _create_approved_user, _csrf, _gen_identity, _wrap_cek
 
 PW = "Password#123"
 
@@ -129,3 +129,4 @@ def test_zz_access_code_bruteforce_is_throttled(db):
     good = dict(body, organization_access_code="TEST-ACCESS-CODE")
     assert TestClient(app).post("/api/auth/register", json=good).status_code == 429
     assert db.scalars(select(SecurityAlert).where(SecurityAlert.alert_type == "access_code_bruteforce")).first()
+
