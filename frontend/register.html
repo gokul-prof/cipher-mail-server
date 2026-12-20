@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employee Registration &middot; Cipher Mail Server</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body class="centered-page">
+  <main class="card card-wide">
+    <h1>EMPLOYEE REGISTRATION</h1>
+    <p class="sub">Requires valid Organization Access Code &amp; Administrator approval before activation</p>
+    <div id="reg-msg" class="banner hidden"></div>
+    <form id="register-form">
+      <div class="form-grid">
+        <div class="field">
+          <label for="employee_name">Employee Name</label>
+          <input id="employee_name" required placeholder="Alice Mercer">
+        </div>
+        <div class="field">
+          <label for="employee_id">Employee ID</label>
+          <input id="employee_id" required placeholder="EMP-1042">
+        </div>
+        <div class="field">
+          <label for="organization_code">Organization</label>
+          <select id="organization_code" required></select>
+        </div>
+        <div class="field">
+          <label for="department_code">Department</label>
+          <select id="department_code" required></select>
+        </div>
+        <div class="field">
+          <label for="designation">Designation</label>
+          <input id="designation" required placeholder="Security Analyst">
+        </div>
+        <div class="field">
+          <label for="email">Official Email ID</label>
+          <input id="email" type="email" required placeholder="alice@demo.local">
+        </div>
+        <div class="field">
+          <label for="password">Password (min 8 chars, mixed classes)</label>
+          <input id="password" type="password" required minlength="8">
+        </div>
+        <div class="field">
+          <label for="organization_access_code">Organization Access Code</label>
+          <input id="organization_access_code" type="password" required placeholder="Provided by your Org Admin">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Submit Registration</button>
+        <a class="btn" href="/login.html">Back to Login</a>
+        <a class="btn" href="/">System Status</a>
+      </div>
+    </form>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/register.js"></script>
+</body>
+</html>

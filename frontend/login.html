@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login &middot; Cipher Mail Server</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body class="centered-page">
+  <main class="card">
+    <h1>CIPHER MAIL SERVER</h1>
+    <p class="sub">Sign in to your organization intranet mailbox</p>
+    <div id="login-msg" class="banner hidden"></div>
+    <form id="login-form">
+      <div class="field">
+        <label for="email">Official Email ID</label>
+        <input id="email" type="email" required autocomplete="username" placeholder="employee@demo.local">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password" placeholder="Enter your password">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="submit">Authenticate &amp; Open Workspace</button>
+        <a class="btn" href="/register.html">Register Employee</a>
+        <a class="btn" href="/">System Status</a>
+      </div>
+    </form>
+  </main>
+  <script src="/js/api.js"></script>
+  <script src="/js/login.js"></script>
+</body>
+</html>

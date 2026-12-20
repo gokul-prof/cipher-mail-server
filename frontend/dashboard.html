@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workspace &middot; Cipher Mail Server</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-title">CIPHER MAIL</div>
+        <div class="brand-sub">Intranet Zero-Plaintext Workspace</div>
+      </div>
+
+      <div class="profile-box" id="profile-box">
+        <div class="profile-name" id="prof-name">Loading...</div>
+        <div class="muted" id="prof-meta"></div>
+        <div class="muted" id="prof-org"></div>
+      </div>
+
+      <nav class="nav-list" id="sidebar-nav">
+        <button class="nav-item active" data-view="mailbox" data-folder="inbox">Inbox</button>
+        <button class="nav-item" data-view="compose">Compose Email</button>
+        <button class="nav-item" data-view="mailbox" data-folder="sent">Sent</button>
+        <button class="nav-item" data-view="mailbox" data-folder="drafts">Drafts</button>
+        <button class="nav-item" data-view="mailbox" data-priority="critical">Critical</button>
+        <button class="nav-item" data-priority="important" data-view="mailbox">Important</button>
+        <button class="nav-item" data-priority="normal" data-view="mailbox">Normal</button>
+        <button class="nav-item" data-view="mailbox" data-folder="archived">Archived</button>
+        <button class="nav-item" data-view="mailbox" data-folder="trash">Trash</button>
+        <button class="nav-item" data-view="vault">Shadow Vault</button>
+        <button class="nav-item" data-view="security">Entropy &amp; Keys</button>
+        <button class="nav-item decoy-lure" data-view="decoy">Executive Archive (Decoy)</button>
+      </nav>
+
+      <div class="btn-row">
+        <a id="admin-link" class="btn btn-primary btn-sm hidden" href="/admin.html">Admin Dashboard</a>
+        <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
+          <strong id="view-title">Inbox</strong>
+          <span class="muted" id="view-subtitle"></span>
+        </div>
+        <div class="btn-row">
+          <span id="key-status-badge" class="badge badge-warn">Keys Locked</span>
+          <span id="vault-lock-badge" class="badge badge-bad hidden">VAULT EMERGENCY LOCKED</span>
+          <button id="open-key-modal-btn" class="btn btn-sm" type="button">Manage / Unlock Keys</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <div id="global-banner" class="banner hidden"></div>
+
+        <!-- MAILBOX LIST -->
+        <section id="view-mailbox" class="panel-card">
+          <div class="toolbar">
+            <input id="mail-search" type="search" placeholder="Search decrypted subject, body, or sender...">
+            <div class="btn-row">
+              <select id="filter-confidential">
+                <option value="">All Security Levels</option>
+                <option value="true">Confidential Only</option>
+                <option value="false">Standard Only</option>
+              </select>
+              <button id="refresh-mail-btn" class="btn btn-sm" type="button">Refresh</button>
+            </div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Sender</th>
+                <th>Subject (Decrypted Locally)</th>
+                <th>Priority</th>
+                <th>Security</th>
+                <th>Integrity</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody id="mail-table-body">
+              <tr><td colspan="6" class="muted">Loading mailbox...</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- EMAIL READER -->
+        <section id="view-reader" class="panel-card hidden">
+          <div class="toolbar">
+            <button id="reader-back-btn" class="btn btn-sm" type="button">&larr; Back</button>
+            <div class="btn-row">
+              <button id="reader-reply-btn" class="btn btn-sm" type="button">Reply</button>
+              <button id="reader-ack-btn" class="btn btn-primary btn-sm hidden" type="button">Acknowledge Receipt</button>
+              <button id="reader-archive-btn" class="btn btn-sm" type="button">Archive</button>
+              <button id="reader-trash-btn" class="btn btn-danger btn-sm" type="button">Move to Trash</button>
+              <button id="reader-revoke-burn-btn" class="btn btn-warn btn-sm hidden" type="button">Revoke Burn Access</button>
+            </div>
+          </div>
+          <h2 id="reader-subject"></h2>
+          <p class="muted" id="reader-meta"></p>
+          <div class="btn-row" id="reader-badges"></div>
+          <div id="reader-burn-notice" class="banner banner-warn hidden"></div>
+
+          <div class="reader-box" id="reader-box">
+            <div id="reader-watermark" class="watermark-overlay hidden"></div>
+            <div id="reader-body" class="reader-body"></div>
+          </div>
+
+          <div id="reader-attachments" class="panel-card hidden">
+            <h3>Encrypted Attachments</h3>
+            <div id="reader-att-list"></div>
+            <div id="reader-att-preview"></div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Delivery, Read &amp; Acknowledgement Tracking</h3>
+            <table>
+              <thead>
+                <tr><th>Recipient</th><th>Delivery</th><th>First Read</th><th>Reads</th><th>Acknowledged</th></tr>
+              </thead>
+              <tbody id="reader-tracking-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- COMPOSE -->
+        <section id="view-compose" class="panel-card hidden">
+          <h2>Compose End-to-End Encrypted Email</h2>
+          <p class="sub">Encrypted locally with AES-256-GCM, X25519+HKDF key wrapping, and Ed25519 signature.</p>
+          <form id="compose-form">
+            <div class="field">
+              <label for="compose-recipients">Internal Recipients (same organization only)</label>
+              <select id="compose-recipients" multiple size="4"></select>
+              <small class="muted">Hold Ctrl to select multiple authorized colleagues who have registered public keys.</small>
+            </div>
+            <div class="field">
+              <label for="compose-subject">Subject</label>
+              <input id="compose-subject" required placeholder="Confidential Security Review">
+            </div>
+            <div class="field">
+              <label for="compose-body">Message</label>
+              <textarea id="compose-body" required placeholder="Write your message..."></textarea>
+            </div>
+            <div id="compose-dlp-preview" class="banner banner-warn hidden"></div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="compose-priority">Priority (Auto-classified: <span id="auto-priority-label">normal</span>)</label>
+                <select id="compose-priority">
+                  <option value="auto">Use Auto-Detected Priority</option>
+                  <option value="normal">Normal</option>
+                  <option value="important">Important</option>
+                  <option value="critical">Critical</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="compose-burn-mode">Burn-After-Reading Policy</label>
+                <select id="compose-burn-mode">
+                  <option value="none">None (Standard Retention)</option>
+                  <option value="one_time">One-Time Viewing</option>
+                  <option value="expiry">Expiration Timer</option>
+                </select>
+              </div>
+              <div class="field hidden" id="compose-burn-minutes-wrap">
+                <label for="compose-burn-minutes">Expires After (Minutes)</label>
+                <input id="compose-burn-minutes" type="number" min="1" max="10080" value="30">
+              </div>
+              <div class="field">
+                <label for="compose-attachment">Encrypted Attachments (max 10 MB each)</label>
+                <input id="compose-attachment" type="file" multiple>
+              </div>
+            </div>
+            <div class="field">
+              <label class="checkbox-row">
+                <input id="compose-confidential" type="checkbox">
+                <span>Mark as Confidential (enables Dynamic Anti-Leak Watermark on viewing)</span>
+              </label>
+            </div>
+            <p class="muted">Note: Burn-after-reading revokes server-side access, but cannot prevent screenshots or copying.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" type="submit" id="compose-send-btn">Encrypt, Sign &amp; Send</button>
+              <button class="btn" type="button" id="compose-draft-btn">Save Encrypted Draft</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- SHADOW VAULT -->
+        <section id="view-vault" class="panel-card hidden">
+          <h2>Shadow Vault &middot; Department Confidential Storage</h2>
+          <p class="sub">Protected by a secondary Argon2id passphrase and restricted to your department (<span id="vault-dept-label"></span>).</p>
+          <div id="vault-emergency-banner" class="banner banner-bad hidden">
+            EMERGENCY VAULT LOCK ACTIVE: All vault access has been suspended by an administrator.
+          </div>
+          <div id="vault-setup-box" class="panel-card hidden">
+            <h3>Configure Secondary Vault Passphrase</h3>
+            <p class="muted">Must be different from your login password.</p>
+            <div class="field">
+              <label for="vault-new-pass">New Vault Passphrase (min 8 chars)</label>
+              <input id="vault-new-pass" type="password" minlength="8">
+            </div>
+            <button id="vault-setup-btn" class="btn btn-primary" type="button">Set Vault Passphrase</button>
+          </div>
+
+          <div id="vault-unlock-box" class="panel-card hidden">
+            <h3>Unlock Shadow Vault</h3>
+            <div class="field">
+              <label for="vault-unlock-pass">Secondary Vault Passphrase</label>
+              <input id="vault-unlock-pass" type="password">
+            </div>
+            <button id="vault-unlock-btn" class="btn btn-primary" type="button">Unlock Department Vault</button>
+          </div>
+
+          <div id="vault-workspace" class="hidden">
+            <div class="toolbar">
+              <span class="badge badge-ok">Vault Unlocked</span>
+              <button id="vault-lock-session-btn" class="btn btn-sm" type="button">Lock Vault Now</button>
+            </div>
+            <div class="form-grid">
+              <div class="panel-card">
+                <h3>Store Encrypted Confidential Note</h3>
+                <div class="field">
+                  <label for="vault-note-title">Note Title</label>
+                  <input id="vault-note-title" placeholder="Incident Recovery Key Note">
+                </div>
+                <div class="field">
+                  <label for="vault-note-body">Confidential Content</label>
+                  <textarea id="vault-note-body"></textarea>
+                </div>
+                <button id="vault-save-note-btn" class="btn btn-primary btn-sm" type="button">Encrypt &amp; Store Note</button>
+              </div>
+              <div class="panel-card">
+                <h3>Store Encrypted Vault Attachment</h3>
+                <div class="field">
+                  <label for="vault-file-input">Select File</label>
+                  <input id="vault-file-input" type="file">
+                </div>
+                <button id="vault-upload-file-btn" class="btn btn-primary btn-sm" type="button">Encrypt &amp; Upload to Vault</button>
+              </div>
+            </div>
+            <div class="panel-card">
+              <h3>Department Vault Records</h3>
+              <table>
+                <thead><tr><th>Type</th><th>Owner</th><th>Title / Content</th><th>Integrity</th><th>Actions</th></tr></thead>
+                <tbody id="vault-items-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECURITY & ENTROPY -->
+        <section id="view-security" class="panel-card hidden">
+          <h2>Key Management &amp; Shannon Entropy Analysis</h2>
+          <div class="panel-card">
+            <h3>Your Cryptographic Identity (Browser Key Store)</h3>
+            <p class="muted">Private keys are encrypted with PBKDF2-SHA-256 + AES-256-GCM in browser IndexedDB and never transmitted to the server.</p>
+            <div id="my-keys-info" class="mono"></div>
+            <div class="btn-row">
+              <button id="export-keys-btn" class="btn btn-sm" type="button">Export Encrypted Backup</button>
+              <label class="btn btn-sm">Import Encrypted Backup<input id="import-keys-file" type="file" class="hidden"></label>
+            </div>
+          </div>
+          <div class="panel-card">
+            <h3>Shannon Entropy Measurement</h3>
+            <p class="muted">Shannon entropy measures byte distribution randomness (max 8.0 bits/byte). High entropy alone does NOT prove cryptographic security.</p>
+            <div class="field">
+              <label for="entropy-sample">Sample (Base64)</label>
+              <textarea id="entropy-sample" placeholder="Paste Base64 ciphertext or click Generate AES-256 Key Sample..."></textarea>
+            </div>
+            <div class="btn-row">
+              <button id="gen-entropy-sample-btn" class="btn btn-sm" type="button">Generate Random 256-Byte Key Sample</button>
+              <button id="load-mail-entropy-btn" class="btn btn-sm" type="button">Load Latest Email Ciphertext</button>
+              <button id="run-entropy-btn" class="btn btn-primary btn-sm" type="button">Measure Shannon Entropy</button>
+            </div>
+            <div id="entropy-result" class="banner hidden"></div>
+          </div>
+        </section>
+
+        <!-- HONEYPOT DECOY INBOX -->
+        <section id="view-decoy" class="panel-card hidden">
+          <h2>Legacy Executive Archive (Decoy Honeypot Environment)</h2>
+          <div id="decoy-banner" class="banner banner-bad">
+            Intrusion Detection Notice: Accessing this isolated decoy environment generates a critical Honeypot Security Alert for administrators.
+          </div>
+          <table>
+            <thead><tr><th>Ref</th><th>From</th><th>Subject</th><th>Classification</th><th>Attachment</th></tr></thead>
+            <tbody id="decoy-body"></tbody>
+          </table>
+          <div id="decoy-reader" class="reader-box hidden">
+            <pre id="decoy-detail" class="reader-body"></pre>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- KEY UNLOCK / SETUP MODAL -->
+  <div id="key-modal" class="modal-backdrop hidden">
+    <div class="card">
+      <h2 id="key-modal-title">Unlock Cryptographic Keys</h2>
+      <p class="sub" id="key-modal-sub">Enter your key unlock passphrase to decrypt your local X25519 &amp; Ed25519 private keys.</p>
+      <div id="key-modal-msg" class="banner hidden"></div>
+      <div class="field">
+        <label for="key-passphrase">Key Passphrase (min 6 chars)</label>
+        <input id="key-passphrase" type="password" placeholder="Enter passphrase for browser key store">
+      </div>
+      <div class="btn-row">
+        <button id="key-unlock-submit" class="btn btn-primary" type="button">Unlock / Generate Keys</button>
+        <button id="key-reset-submit" class="btn btn-danger hidden" type="button">Reset &amp; Generate New Keys</button>
+        <button id="key-modal-close" class="btn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SENSITIVE INFORMATION WARNING MODAL -->
+  <div id="dlp-modal" class="modal-backdrop hidden">
+    <div class="card">
+      <h2>Sensitive Information Detected</h2>
+      <p class="sub">Rule-based client-side inspection detected potentially sensitive data prior to encryption:</p>
+      <ul id="dlp-findings-list"></ul>
+      <p id="dlp-policy-note" class="muted"></p>
+      <p class="muted">Confirm compliance with organizational security policy before transmitting (consider enabling Confidential mode or using Shadow Vault).</p>
+      <div class="btn-row">
+        <button id="dlp-confirm-send" class="btn btn-warn" type="button">Acknowledge Policy &amp; Send</button>
+        <button id="dlp-mark-confidential" class="btn btn-primary" type="button">Mark Confidential &amp; Send</button>
+        <button id="dlp-cancel" class="btn" type="button">Cancel &amp; Edit</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/crypto.js"></script>
+  <script src="/js/security_rules.js"></script>
+  <script src="/js/entropy.js"></script>
+  <script src="/js/vault.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/nav.js"></script>
+</body>
+</html>

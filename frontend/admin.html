@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrator Dashboard &middot; Cipher Mail Server</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-title">CIPHER ADMIN</div>
+        <div class="brand-sub">Security &amp; Governance Console</div>
+      </div>
+
+      <div class="profile-box">
+        <div class="profile-name" id="admin-name">Loading...</div>
+        <div class="muted" id="admin-meta"></div>
+      </div>
+
+      <div class="field hidden" id="org-switcher-wrap">
+        <label for="org-switcher">Organization Scope</label>
+        <select id="org-switcher"></select>
+      </div>
+
+      <nav class="nav-list" id="admin-nav">
+        <button class="nav-item active" data-tab="overview">Overview &amp; Metrics</button>
+        <button class="nav-item" data-tab="users">Employees &amp; Approvals</button>
+        <button class="nav-item" data-tab="alerts">Security Alerts</button>
+        <button class="nav-item" data-tab="vault">Emergency Vault Lock</button>
+        <button class="nav-item" data-tab="honeypot">Honeypot &amp; Logins</button>
+        <button class="nav-item" data-tab="audit">Tamper-Evident Audit</button>
+        <button class="nav-item" id="nav-policy-tab" data-tab="policy">Security Policy</button>
+        <button class="nav-item hidden" id="nav-orgs-tab" data-tab="orgs">Organizations</button>
+      </nav>
+
+      <div class="btn-row">
+        <a class="btn btn-sm" href="/dashboard.html">Mail Workspace</a>
+        <button id="admin-logout-btn" class="btn btn-danger btn-sm" type="button">Logout</button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
+          <strong id="admin-title">Administrator Overview</strong>
+          <span class="muted" id="admin-org-label"></span>
+        </div>
+        <div class="btn-row">
+          <span id="admin-vault-badge" class="badge badge-ok">VAULT ACTIVE</span>
+          <span id="admin-audit-badge" class="badge badge-ok">Integrity Verified</span>
+          <button id="admin-refresh-btn" class="btn btn-sm" type="button">Refresh</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <div id="admin-banner" class="banner hidden"></div>
+
+        <!-- OVERVIEW -->
+        <section id="tab-overview" class="panel-card">
+          <h2>Security &amp; Organization Metrics</h2>
+          <div class="metrics-grid" id="metrics-grid"></div>
+        </section>
+
+        <!-- USERS & APPROVALS -->
+        <section id="tab-users" class="panel-card hidden">
+          <h2>Pending Registrations &amp; Employee Access Management</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Employee</th><th>Email</th><th>Dept</th><th>Role</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-body"></tbody>
+          </table>
+          <div id="role-matrix-panel" class="panel-card hidden">
+            <h3>Role &amp; Permission Matrix</h3>
+            <table>
+              <thead><tr><th>Role</th><th>Description</th><th>Assigned Permissions</th></tr></thead>
+              <tbody id="admin-roles-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ALERTS -->
+        <section id="tab-alerts" class="panel-card hidden">
+          <h2>Security Alerts &amp; Intrusion Telemetry</h2>
+          <p class="muted">Heuristic alerts cover repeated failed logins, unexpected login patterns, boundary probes, vault failures, and honeypot hits. They do not claim to detect every cyberattack.</p>
+          <table>
+            <thead><tr><th>Severity</th><th>Type</th><th>Message</th><th>Status</th><th>Time</th><th>Action</th></tr></thead>
+            <tbody id="admin-alerts-body"></tbody>
+          </table>
+        </section>
+
+        <!-- EMERGENCY VAULT LOCK -->
+        <section id="tab-vault" class="panel-card hidden">
+          <h2>Emergency Vault Lock &amp; Authorized Recovery</h2>
+          <div id="admin-vault-status-banner" class="banner"></div>
+          <div class="form-grid">
+            <div class="panel-card">
+              <h3>Trigger Emergency Vault Lock</h3>
+              <p class="muted">Immediately blocks all Shadow Vault access for this organization.</p>
+              <div class="field">
+                <label for="lock-reason">Incident Reason</label>
+                <input id="lock-reason" placeholder="Suspected credential compromise">
+              </div>
+              <button id="trigger-lock-btn" class="btn btn-danger" type="button">Activate Emergency Lock</button>
+            </div>
+            <div class="panel-card">
+              <h3>Authorized Vault Recovery</h3>
+              <p class="muted">Requires administrator password verification.</p>
+              <div class="field">
+                <label for="unlock-admin-pw">Administrator Password</label>
+                <input id="unlock-admin-pw" type="password">
+              </div>
+              <div class="field">
+                <label for="unlock-reason">Recovery Reason</label>
+                <input id="unlock-reason" placeholder="Incident remediated and verified">
+              </div>
+              <button id="recover-lock-btn" class="btn btn-primary" type="button">Verify &amp; Unlock Vault</button>
+            </div>
+          </div>
+          <div class="panel-card">
+            <h3>Vault Access Logs</h3>
+            <table>
+              <thead><tr><th>Action</th><th>Success</th><th>User ID</th><th>IP</th><th>Time</th></tr></thead>
+              <tbody id="admin-vault-logs-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- HONEYPOT & LOGIN ATTEMPTS -->
+        <section id="tab-honeypot" class="panel-card hidden">
+          <h2>Honeypot Events &amp; Login Attempt Monitor</h2>
+          <div class="panel-card">
+            <h3>Honeypot Trap Triggers</h3>
+            <table>
+              <thead><tr><th>Decoy Ref</th><th>Action</th><th>User ID</th><th>IP</th><th>Time</th></tr></thead>
+              <tbody id="admin-honeypot-body"></tbody>
+            </table>
+          </div>
+          <div class="panel-card">
+            <h3>Login Attempts</h3>
+            <table>
+              <thead><tr><th>Email</th><th>Result</th><th>Reason</th><th>IP</th><th>Time</th></tr></thead>
+              <tbody id="admin-logins-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- AUDIT LOGS -->
+        <section id="tab-audit" class="panel-card hidden">
+          <div class="toolbar">
+            <h2>Hash-Chained Tamper-Evident Audit Logs</h2>
+            <button id="verify-chain-btn" class="btn btn-primary btn-sm" type="button">Verify SHA-256 Chain</button>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Event</th><th>Actor</th><th>Details</th><th>Record Hash</th><th>Time</th></tr></thead>
+            <tbody id="admin-audit-body"></tbody>
+          </table>
+        </section>
+
+        <!-- MULTI-ORGANIZATION MANAGEMENT (super_admin) -->
+        <!-- SECURITY POLICY -->
+        <section id="tab-policy" class="panel-card hidden">
+          <h2>Organization Security Policy</h2>
+          <p class="muted">Controls what happens when an employee tries to send email containing sensitive information (passwords, API keys, financial IDs, personal IDs, confidential keywords). Applies to your own organization.</p>
+          <div class="field">
+            <label for="policy-select">Sensitive Information Handling</label>
+            <select id="policy-select">
+              <option value="warn">Warn &amp; require acknowledgement</option>
+              <option value="require_confidential">Require Confidential mode</option>
+              <option value="block">Block (admins may override)</option>
+            </select>
+          </div>
+          <p class="muted" id="policy-desc"></p>
+          <p class="muted">Note: because email is end-to-end encrypted, the server enforces this policy on the browser's detection result and logs every acknowledgement; it cannot read the message itself.</p>
+          <button id="policy-save-btn" class="btn btn-primary btn-sm" type="button">Save Policy</button>
+        </section>
+
+        <section id="tab-orgs" class="panel-card hidden">
+          <h2>Multi-Organization Isolation Management</h2>
+          <div class="form-grid">
+            <div class="field"><label for="new-org-name">Organization Name</label><input id="new-org-name" placeholder="Acme Defense Corp"></div>
+            <div class="field"><label for="new-org-code">Organization Code</label><input id="new-org-code" placeholder="ACME"></div>
+          </div>
+          <button id="create-org-btn" class="btn btn-primary btn-sm" type="button">Create Isolated Organization</button>
+          <table>
+            <thead><tr><th>ID</th><th>Code</th><th>Name</th><th>Status</th><th>Vault</th></tr></thead>
+            <tbody id="admin-orgs-body"></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/nav.js"></script>
+</body>
+</html>
