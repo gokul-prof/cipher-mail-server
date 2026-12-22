@@ -2,11 +2,22 @@
 import base64
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Department, Organization, User, UserKey
+from app.models import (
+    Department,
+    Email,
+    HoneypotEvent,
+    Organization,
+    ReadTracking,
+    Recipient,
+    SecurityAlert,
+    User,
+    UserKey,
+    VaultItem,
+)
 from app.schemas.auth import KeyUploadRequest, LoginRequest, RegisterRequest
 from app.security.dependencies import (
     CSRF_COOKIE_NAME,
@@ -18,7 +29,7 @@ from app.security.dependencies import (
     user_agent,
 )
 from app.security.hashing import sha256_hex
-from app.services.audit_service import append_audit
+from app.services.audit_service import append_audit, verify_chain
 from app.services.auth_service import authenticate_user, register_employee, revoke_session
 from app.utils.time import utcnow
 
@@ -291,3 +302,128 @@ def get_user_public_keys(
             for k in keys
         },
     }
+
+
+@router.get("/overview")
+def user_dashboard_overview(
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+):
+    """Scoped summary metrics for the authenticated employee's Dashboard Overview."""
+    inbox_rows = db.execute(
+        select(Recipient.email_id, Email.priority)
+        .join(Email, Recipient.email_id == Email.id)
+        .where(
+            Recipient.recipient_id == ctx.user.id,
+            Recipient.folder == "inbox",
+            Email.organization_id == ctx.organization.id,
+            Email.status == "sent",
+        )
+    ).all()
+    inbox_ids = [r[0] for r in inbox_rows]
+    read_ids = set(
+        db.scalars(
+            select(ReadTracking.email_id).where(
+                ReadTracking.recipient_id == ctx.user.id,
+                ReadTracking.email_id.in_(inbox_ids),
+            )
+        ).all()
+        if inbox_ids
+        else []
+    )
+    unread_count = sum(1 for eid in inbox_ids if eid not in read_ids)
+    critical_inbox = sum(1 for _eid, prio in inbox_rows if prio == "critical")
+
+    sent_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(Email)
+            .where(
+                Email.sender_id == ctx.user.id,
+                Email.organization_id == ctx.organization.id,
+                Email.status == "sent",
+                Email.sender_folder != "trash",
+            )
+        )
+        or 0
+    )
+    draft_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(Email)
+            .where(
+                Email.sender_id == ctx.user.id,
+                Email.organization_id == ctx.organization.id,
+                Email.status == "draft",
+                Email.sender_folder != "trash",
+            )
+        )
+        or 0
+    )
+    vault_records = (
+        db.scalar(
+            select(func.count())
+            .select_from(VaultItem)
+            .where(
+                VaultItem.organization_id == ctx.organization.id,
+                VaultItem.department_id == ctx.department.id,
+            )
+        )
+        or 0
+    )
+
+    data = {
+        "emails": {
+            "total": len(inbox_ids) + sent_count,
+            "inbox": len(inbox_ids),
+            "unread": unread_count,
+            "sent": sent_count,
+            "drafts": draft_count,
+            "critical": critical_inbox,
+            "encrypted_pct": 100,
+        },
+        "vault": {
+            "records": vault_records,
+            "locked": ctx.organization.vault_locked,
+            "department_code": ctx.department.code,
+        },
+        "honeypot": {
+            "traps_active": 3,
+            "events": None,
+        },
+        "monitoring": {
+            "open_alerts": None,
+        },
+        "audit": {
+            "status": "Protected (Admin Audited)",
+            "intact": None,
+        },
+    }
+
+    if "alert.view" in ctx.permissions:
+        data["monitoring"]["open_alerts"] = (
+            db.scalar(
+                select(func.count())
+                .select_from(SecurityAlert)
+                .where(
+                    SecurityAlert.organization_id == ctx.organization.id,
+                    SecurityAlert.status == "open",
+                )
+            )
+            or 0
+        )
+        data["honeypot"]["events"] = (
+            db.scalar(
+                select(func.count())
+                .select_from(HoneypotEvent)
+                .where(HoneypotEvent.organization_id == ctx.organization.id)
+            )
+            or 0
+        )
+
+    if "audit.view" in ctx.permissions:
+        intact, bad_id = verify_chain(db)
+        data["audit"]["intact"] = intact
+        data["audit"]["status"] = "Integrity Verified" if intact else f"Integrity Failed (#{bad_id})"
+
+    return data

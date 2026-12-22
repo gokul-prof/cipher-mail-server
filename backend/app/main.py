@@ -47,8 +47,8 @@ app.include_router(admin.router)
 app.include_router(policy.router)
 app.include_router(security_tools.router)
 
-# Only the css/ and js/ folders are served. storage/ is never exposed.
-for folder in ("css", "js"):
+# Only the css/, js/, and img/ folders are served. storage/ is never exposed.
+for folder in ("css", "js", "img"):
     path = settings.frontend_dir / folder
     if path.is_dir():
         app.mount(f"/{folder}", StaticFiles(directory=path), name=folder)

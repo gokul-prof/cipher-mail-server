@@ -29,12 +29,113 @@
 
   function showView(viewId, title, subtitle = "") {
     const targetId = viewId.startsWith("view-") ? viewId : `view-${viewId}`;
-    for (const id of ["view-mailbox", "view-reader", "view-compose", "view-vault", "view-security", "view-decoy"]) {
+    for (const id of ["view-overview", "view-mailbox", "view-reader", "view-compose", "view-vault", "view-security", "view-decoy"]) {
       el(id).classList.toggle("hidden", id !== targetId);
     }
     el("view-title").textContent = title;
     el("view-subtitle").textContent = subtitle ? ` · ${subtitle}` : "";
     clearPreviewUrls();
+  }
+
+  function setActiveNav(selector) {
+    document.querySelectorAll("#sidebar-nav .nav-item").forEach((b) => b.classList.remove("active"));
+    const target = document.querySelector(selector);
+    if (target) target.classList.add("active");
+  }
+
+  function getInitials(name) {
+    return (name || "U")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ? p[0].toUpperCase() : "")
+      .join("") || "U";
+  }
+
+  async function loadOverview() {
+    if (!profile) return;
+    try {
+      const ov = await window.CipherAPI.apiFetch("/api/auth/overview");
+      el("ov-welcome-name").textContent = profile.employee_name;
+      el("ov-total-emails").textContent = String(ov.emails.total);
+      el("ov-unread-sub").textContent = `${ov.emails.unread} unread in Inbox`;
+      el("ov-sent-emails").textContent = String(ov.emails.sent);
+      el("ov-draft-sub").textContent = `${ov.emails.drafts} drafts saved`;
+      el("ov-encrypted-pct").textContent = `${ov.emails.encrypted_pct}%`;
+      el("ov-vault-records").textContent = String(ov.vault.records);
+      el("ov-vault-dept-sub").textContent = ov.vault.locked ? "EMERGENCY LOCKED" : `${ov.vault.department_code} Dept Vault`;
+
+      const inboxBadge = el("nav-inbox-count");
+      inboxBadge.textContent = String(ov.emails.unread);
+      inboxBadge.classList.toggle("hidden", ov.emails.unread <= 0);
+
+      const secCard = el("ov-security-card");
+      const secText = el("ov-security-text");
+      if (ov.vault.locked) {
+        secCard.classList.add("locked");
+        secText.textContent = "Vault Emergency Locked";
+      } else if (ov.monitoring.open_alerts && ov.monitoring.open_alerts > 0) {
+        secCard.classList.add("locked");
+        secText.textContent = `${ov.monitoring.open_alerts} Open Security Alert${ov.monitoring.open_alerts === 1 ? "" : "s"}`;
+      } else {
+        secCard.classList.remove("locked");
+        secText.textContent = "All Systems Secure";
+      }
+
+      if (ov.honeypot.events !== null) {
+        el("ov-honeypot-stat").textContent = `${ov.honeypot.traps_active} Traps · ${ov.honeypot.events} Events`;
+      } else {
+        el("ov-honeypot-stat").textContent = `${ov.honeypot.traps_active} Decoy Traps Active`;
+      }
+
+      if (ov.monitoring.open_alerts !== null) {
+        el("ov-monitoring-stat").textContent = ov.monitoring.open_alerts === 0
+          ? "No active threats"
+          : `${ov.monitoring.open_alerts} active alert${ov.monitoring.open_alerts === 1 ? "" : "s"}`;
+      } else {
+        el("ov-monitoring-stat").textContent = "Real-Time Protection Active";
+      }
+
+      el("ov-audit-stat").textContent = ov.audit.status;
+      el("ov-audit-seal").classList.toggle("bad", ov.audit.intact === false);
+      renderRecentEmails();
+    } catch (_) {
+      /* keep overview resilient if a transient error occurs */
+    }
+  }
+
+  function renderRecentEmails() {
+    const list = el("ov-recent-list");
+    if (!list) return;
+    list.replaceChildren();
+    const recent = currentMailList.slice(0, 5);
+    if (!recent.length) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "No emails yet. Click Compose Mail to send your first encrypted message.";
+      list.appendChild(p);
+      return;
+    }
+    for (const m of recent) {
+      const row = document.createElement("div");
+      row.className = "recent-row";
+      row.addEventListener("click", () => openEmail(m));
+
+      const dot = document.createElement("span");
+      dot.className = `badge badge-${m.priority}`;
+      dot.textContent = m.priority === "critical" ? "!" : m.priority === "important" ? "★" : "●";
+
+      const title = document.createElement("div");
+      title.className = "recent-row-title";
+      title.textContent = m._subject;
+
+      const meta = document.createElement("div");
+      meta.className = "recent-row-sub";
+      meta.textContent = (m.sent_at || m.created_at).slice(0, 16).replace("T", " ");
+
+      row.append(dot, title, meta);
+      list.appendChild(row);
+    }
   }
 
   function updateKeyBadge() {
@@ -104,6 +205,7 @@
       showBanner("Client-side X25519 & Ed25519 keys unlocked.", true);
       await loadDirectory();
       await loadMailbox();
+      await loadOverview();
     } catch (err) {
       msg.textContent = err.message;
       msg.className = "banner banner-bad";
@@ -131,6 +233,7 @@
       showBanner("New X25519 & Ed25519 keypairs generated and registered.", true);
       await loadDirectory();
       await loadMailbox();
+      await loadOverview();
     } catch (err) {
       msg.textContent = err.message;
       msg.className = "banner banner-bad";
@@ -192,6 +295,9 @@
       currentMailList.push({ ...item, _subject: preview.subject, _body: preview.body, _sigOk: preview.sigOk });
     }
     renderMailboxTable();
+    if (currentFilter.folder === "inbox" && !currentFilter.priority) {
+      renderRecentEmails();
+    }
   }
 
   function renderMailboxTable() {
@@ -622,9 +728,12 @@
         document.querySelectorAll("#sidebar-nav .nav-item").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const view = btn.dataset.view;
-        if (view === "mailbox") {
+        if (view === "overview") {
+          showView("overview", "Dashboard", profile.organization.code);
+          await loadOverview();
+        } else if (view === "mailbox") {
           currentFilter = { folder: btn.dataset.folder || null, priority: btn.dataset.priority || null };
-          showView("mailbox", btn.textContent.trim());
+          showView("mailbox", btn.textContent.replace(/\d+$/, "").trim());
           await loadMailbox();
         } else if (view === "compose") {
           activeDraftId = null;
@@ -646,6 +755,29 @@
       await window.CipherAPI.apiFetch("/api/auth/logout", { method: "POST" });
       window.location.href = "/login.html";
     });
+
+    el("ov-view-all-mail").addEventListener("click", async () => {
+      setActiveNav('#sidebar-nav .nav-item[data-folder="inbox"]');
+      currentFilter = { folder: "inbox", priority: null };
+      showView("mailbox", "Inbox");
+      await loadMailbox();
+    });
+    el("ov-open-vault").addEventListener("click", async () => {
+      setActiveNav('#sidebar-nav .nav-item[data-view="vault"]');
+      showView("vault", "Shadow Vault", profile.department.code);
+      await window.CipherVault.refreshVault(profile, showBanner);
+    });
+    el("ov-open-decoy").addEventListener("click", async () => {
+      setActiveNav('#sidebar-nav .nav-item[data-view="decoy"]');
+      showView("decoy", "Executive Archive (Decoy)");
+      await loadDecoyInbox();
+    });
+    el("ov-open-security").addEventListener("click", () => {
+      setActiveNav('#sidebar-nav .nav-item[data-view="security"]');
+      showView("security", "Entropy & Key Management");
+      renderKeyInfo();
+    });
+    el("ov-open-keys-btn").addEventListener("click", () => openKeyModal(false));
 
     el("open-key-modal-btn").addEventListener("click", () => openKeyModal(false));
     el("key-modal-close").addEventListener("click", () => el("key-modal").classList.add("hidden"));
@@ -807,9 +939,14 @@
     el("prof-name").textContent = profile.employee_name;
     el("prof-meta").textContent = `${profile.employee_id} · ${profile.role} · ${profile.department.code}`;
     el("prof-org").textContent = `${profile.organization.name} (${profile.organization.code})`;
+    el("topbar-dept").textContent = `${profile.department.code} Department`;
+    el("topbar-avatar").textContent = getInitials(profile.employee_name);
+    el("topbar-user").textContent = profile.employee_name;
     el("vault-lock-badge").classList.toggle("hidden", !profile.organization.vault_locked);
     if (["super_admin", "org_admin", "dept_admin"].includes(profile.role)) {
       el("admin-link").classList.remove("hidden");
+      el("ov-open-admin").classList.remove("hidden");
+      el("ov-open-keys-btn").classList.add("hidden");
     }
 
     wireEvents();
@@ -818,6 +955,8 @@
     try { orgPolicy = await window.CipherAPI.apiFetch("/api/policy"); } catch (_) { /* default: warn */ }
     await loadDirectory();
     await loadMailbox();
+    await loadOverview();
+    showView("overview", "Dashboard", profile.organization.code);
     await openKeyModal(true);
   }
 
