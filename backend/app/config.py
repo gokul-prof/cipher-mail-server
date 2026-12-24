@@ -15,11 +15,15 @@ class Settings:
     def __init__(self):
         self.project_root = PROJECT_ROOT
 
+        # Vercel has a read-only filesystem except /tmp.
+        default_storage = (
+            "/tmp/cipher-mail-storage"
+            if os.getenv("VERCEL") == "1"
+            else str(PROJECT_ROOT / "storage")
+        )
+
         self.storage_dir = Path(
-            os.getenv(
-                "CIPHER_STORAGE_DIR",
-                PROJECT_ROOT / "storage"
-            )
+            os.getenv("CIPHER_STORAGE_DIR", default_storage)
         ).resolve()
 
         self.attachments_dir = self.storage_dir / "attachments"
