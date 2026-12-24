@@ -5,11 +5,10 @@ import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Resolve project root correctly for local and Vercel environments.
-if os.getenv("VERCEL") == "1":
-    PROJECT_ROOT = Path(__file__).resolve().parents[1]
-else:
-    PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# Project root: cipher-mail-server-phase1/
+# config.py location: backend/app/config.py
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Load .env from project root (local development).
 load_dotenv(PROJECT_ROOT / ".env")
@@ -19,7 +18,7 @@ class Settings:
     def __init__(self):
         self.project_root = PROJECT_ROOT
 
-        # Vercel has a read-only filesystem except /tmp.
+        # Vercel filesystem: only /tmp is writable.
         default_storage = (
             "/tmp/cipher-mail-storage"
             if os.getenv("VERCEL") == "1"
@@ -35,6 +34,7 @@ class Settings:
         # Frontend directory
         self.frontend_dir = PROJECT_ROOT / "frontend"
 
+        # Create writable storage directories
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self.attachments_dir.mkdir(parents=True, exist_ok=True)
 
@@ -44,7 +44,7 @@ class Settings:
             f"sqlite:///{(self.storage_dir / 'cipher_mail.db').as_posix()}"
         )
 
-        # TiDB SSL CA certificate absolute path
+        # TiDB SSL CA certificate
         self.db_ssl_ca = os.getenv("CIPHER_DB_SSL_CA")
 
         if self.db_ssl_ca:
