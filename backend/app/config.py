@@ -5,9 +5,13 @@ import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Resolve project root correctly for local and Vercel environments.
+if os.getenv("VERCEL") == "1":
+    PROJECT_ROOT = Path(__file__).resolve().parents[1]
+else:
+    PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-# Load .env from project root
+# Load .env from project root (local development).
 load_dotenv(PROJECT_ROOT / ".env")
 
 
@@ -27,7 +31,9 @@ class Settings:
         ).resolve()
 
         self.attachments_dir = self.storage_dir / "attachments"
-        self.frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+
+        # Frontend directory
+        self.frontend_dir = PROJECT_ROOT / "frontend"
 
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self.attachments_dir.mkdir(parents=True, exist_ok=True)
