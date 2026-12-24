@@ -4,3 +4,5 @@ SQLAlchemy>=2.0
 argon2-cffi>=23.1
 cryptography>=43.0
 python-multipart>=0.0.9
+PyMySQL>=1.1
+python-dotenv>=1.0

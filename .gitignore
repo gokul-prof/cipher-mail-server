@@ -1,6 +1,39 @@
+
+# Python
 .venv/
+venv/
 __pycache__/
-*.pyc
-storage/*
-!storage/.gitkeep
+*.py[cod]
 .pytest_cache/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Application secrets
+.dev_secret
+storage/.dev_secret
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Uploaded files
+storage/attachments/
+storage/*
+
+# Keep storage folder
+!storage/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+/certs/
