@@ -27,7 +27,7 @@ class Settings:
         ).resolve()
 
         self.attachments_dir = self.storage_dir / "attachments"
-        self.frontend_dir = PROJECT_ROOT / "frontend"
+        self.frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
 
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self.attachments_dir.mkdir(parents=True, exist_ok=True)
