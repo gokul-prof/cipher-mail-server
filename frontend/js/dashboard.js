@@ -33,7 +33,15 @@
       el(id).classList.toggle("hidden", id !== targetId);
     }
     el("view-title").textContent = title;
-    el("view-subtitle").textContent = subtitle ? ` · ${subtitle}` : "";
+    const defaultSubs = {
+      "view-overview": "Security summary and protected workspace status.",
+      "view-mailbox": "Your secure inbox, always protected.",
+      "view-compose": "Client-side AES-256-GCM encryption & Ed25519 signing.",
+      "view-vault": "Department-isolated confidential storage.",
+      "view-security": "Browser key store & Shannon entropy diagnostics.",
+      "view-decoy": "Isolated honeypot environment with active monitoring.",
+    };
+    el("view-subtitle").textContent = subtitle || defaultSubs[targetId] || "";
     clearPreviewUrls();
   }
 
@@ -140,12 +148,16 @@
 
   function updateKeyBadge() {
     const badge = el("key-status-badge");
+    const main = el("key-status-main");
+    const sub = el("key-status-sub");
     if (keyBundle) {
-      badge.className = "badge badge-ok";
-      badge.textContent = "E2EE Keys Unlocked";
+      badge.className = "key-status-pill unlocked";
+      if (main) main.textContent = "E2EE Keys Unlocked";
+      if (sub) sub.textContent = "(Ready to Encrypt/Verify)";
     } else {
-      badge.className = "badge badge-warn";
-      badge.textContent = "Keys Locked (Unlock to Decrypt/Sign)";
+      badge.className = "key-status-pill locked";
+      if (main) main.textContent = "Keys Locked";
+      if (sub) sub.textContent = "(Unlock to Decrypt/Sign)";
     }
     renderKeyInfo();
   }
@@ -300,6 +312,21 @@
     }
   }
 
+  function _svgEl(pathMarkup, cls = "badge-ico") {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("class", cls);
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = pathMarkup;
+    return svg;
+  }
+
   function renderMailboxTable() {
     const tbody = el("mail-table-body");
     const q = el("mail-search").value.trim().toLowerCase();
@@ -330,11 +357,37 @@
       tr.className = `mail-row ${m.is_read ? "" : "unread"}`;
       tr.addEventListener("click", () => openEmail(m));
 
+      // Sender with circular initials avatar
       const tdSender = document.createElement("td");
-      tdSender.textContent = `${m.sender.employee_name} (${m.sender.email})`;
+      const sWrap = document.createElement("div");
+      sWrap.className = "sender-cell";
+      const av = document.createElement("span");
+      av.className = "sender-avatar";
+      av.textContent = getInitials(m.sender.employee_name);
+      const sMeta = document.createElement("div");
+      const sName = document.createElement("div");
+      sName.className = "sender-name";
+      sName.textContent = m.sender.employee_name;
+      const sEmail = document.createElement("div");
+      sEmail.className = "sender-email";
+      sEmail.textContent = `(${m.sender.email})`;
+      sMeta.append(sName, sEmail);
+      sWrap.append(av, sMeta);
+      tdSender.appendChild(sWrap);
 
+      // Subject with crisp paperclip icon for attachments
       const tdSubj = document.createElement("td");
-      tdSubj.textContent = m._subject + (m.attachment_count ? ` [${m.attachment_count} attachment]` : "");
+      const subjWrap = document.createElement("span");
+      subjWrap.className = "subject-cell";
+      const subjText = document.createElement("span");
+      subjText.textContent = m._subject;
+      subjWrap.appendChild(subjText);
+      if (m.attachment_count) {
+        subjWrap.appendChild(
+          _svgEl('<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>', "att-clip")
+        );
+      }
+      tdSubj.appendChild(subjWrap);
 
       const tdPrio = document.createElement("td");
       const pBadge = document.createElement("span");
@@ -343,39 +396,57 @@
       tdPrio.appendChild(pBadge);
 
       const tdSec = document.createElement("td");
+      const secWrap = document.createElement("div");
+      secWrap.className = "sec-stack";
       if (m.is_confidential) {
         const cb = document.createElement("span");
         cb.className = "badge badge-warn";
-        cb.textContent = "Confidential ";
-        tdSec.appendChild(cb);
+        cb.appendChild(_svgEl('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'));
+        cb.appendChild(document.createTextNode("Confidential"));
+        secWrap.appendChild(cb);
       }
       if (m.burn_mode !== "none") {
         const bb = document.createElement("span");
-        bb.className = "badge badge-critical";
-        bb.textContent = m.burn_mode === "one_time" ? "Burn 1x" : "Burn Expiry";
-        tdSec.appendChild(bb);
+        bb.className = "badge badge-burn";
+        bb.appendChild(_svgEl('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="15.5" x2="12.01" y2="15.5"/>'));
+        bb.appendChild(document.createTextNode(m.burn_mode === "one_time" ? "Burn 1x" : "Burn Expiry"));
+        secWrap.appendChild(bb);
       }
       if (m._sigOk === true) {
         const sb = document.createElement("span");
         sb.className = "badge badge-ok";
-        sb.textContent = "Signed";
-        tdSec.appendChild(sb);
+        sb.appendChild(_svgEl('<polyline points="20 6 9 17 4 12"/>'));
+        sb.appendChild(document.createTextNode("Signed"));
+        secWrap.appendChild(sb);
       } else if (m._sigOk === false) {
         const sb = document.createElement("span");
         sb.className = "badge badge-bad";
         sb.textContent = "Bad Sig";
-        tdSec.appendChild(sb);
+        secWrap.appendChild(sb);
       }
+      tdSec.appendChild(secWrap);
 
       const tdInt = document.createElement("td");
       const ib = document.createElement("span");
-      ib.className = `badge ${m.integrity_status === "Integrity Verified" ? "badge-ok" : "badge-bad"}`;
-      ib.textContent = m.integrity_status;
+      const okInt = m.integrity_status === "Integrity Verified";
+      ib.className = `badge ${okInt ? "badge-integrity-ok" : "badge-bad"}`;
+      ib.appendChild(
+        _svgEl(okInt ? '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>' : '<circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>')
+      );
+      ib.appendChild(document.createTextNode(m.integrity_status));
       tdInt.appendChild(ib);
 
       const tdTime = document.createElement("td");
-      tdTime.className = "muted";
-      tdTime.textContent = (m.sent_at || m.created_at).slice(0, 16).replace("T", " ");
+      const ts = (m.sent_at || m.created_at).slice(0, 16);
+      const tWrap = document.createElement("div");
+      tWrap.className = "time-stack";
+      const dEl = document.createElement("span");
+      dEl.textContent = ts.slice(0, 10);
+      const hEl = document.createElement("span");
+      hEl.className = "muted";
+      hEl.textContent = ts.slice(11, 16);
+      tWrap.append(dEl, hEl);
+      tdTime.appendChild(tWrap);
 
       tr.append(tdSender, tdSubj, tdPrio, tdSec, tdInt, tdTime);
       tbody.appendChild(tr);
@@ -787,6 +858,10 @@
     el("mail-search").addEventListener("input", renderMailboxTable);
     el("filter-confidential").addEventListener("change", loadMailbox);
     el("refresh-mail-btn").addEventListener("click", loadMailbox);
+    const focusFilterBtn = el("focus-filter-btn");
+    if (focusFilterBtn) {
+      focusFilterBtn.addEventListener("click", () => el("filter-confidential").focus());
+    }
 
     el("reader-back-btn").addEventListener("click", () => {
       showView("mailbox", "Mailbox");
@@ -939,9 +1014,7 @@
     el("prof-name").textContent = profile.employee_name;
     el("prof-meta").textContent = `${profile.employee_id} · ${profile.role} · ${profile.department.code}`;
     el("prof-org").textContent = `${profile.organization.name} (${profile.organization.code})`;
-    el("topbar-dept").textContent = `${profile.department.code} Department`;
     el("topbar-avatar").textContent = getInitials(profile.employee_name);
-    el("topbar-user").textContent = profile.employee_name;
     el("vault-lock-badge").classList.toggle("hidden", !profile.organization.vault_locked);
     if (["super_admin", "org_admin", "dept_admin"].includes(profile.role)) {
       el("admin-link").classList.remove("hidden");
@@ -956,7 +1029,7 @@
     await loadDirectory();
     await loadMailbox();
     await loadOverview();
-    showView("overview", "Dashboard", profile.organization.code);
+    showView("mailbox", "Inbox");
     await openKeyModal(true);
   }
 
