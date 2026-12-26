@@ -1,3 +1,4 @@
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,24 +8,30 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.database import SessionLocal, init_db
 from app.middleware.security_headers import SecurityHeadersMiddleware
-from app.routes import admin, auth, emails, health, honeypot, policy, security_tools, vault
+from app.routes import (
+    admin,
+    auth,
+    emails,
+    health,
+    honeypot,
+    policy,
+    security_tools,
+    vault,
+)
 from app.services.seed_service import seed
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Initialize database
     init_db()
+
+    # Seed initial data without exposing credentials in logs
     with SessionLocal() as db:
-        result = seed(db)
-    if result["org_access_code"] or result["admin_password"]:
-        print("=" * 64)
-        print(f"  Seeded organization '{settings.seed_org_name}' ({settings.seed_org_code})")
-        if result["org_access_code"]:
-            print(f"  Organization Access Code (shown ONCE): {result['org_access_code']}")
-        if result["admin_password"]:
-            print(f"  Seeded Super Admin Email: {result['admin_email']}")
-            print(f"  Seeded Super Admin Password (shown ONCE): {result['admin_password']}")
-        print("=" * 64)
+        seed(db)
+
+    print("Database initialized. Seed check completed.")
+
     yield
 
 
@@ -36,7 +43,11 @@ app = FastAPI(
     redoc_url=None,
     openapi_url="/openapi.json" if settings.enable_docs else None,
 )
+
+# Security headers middleware
 app.add_middleware(SecurityHeadersMiddleware)
+
+# API routers
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(emails.router)
@@ -47,11 +58,17 @@ app.include_router(admin.router)
 app.include_router(policy.router)
 app.include_router(security_tools.router)
 
-# Only the css/, js/, and img/ folders are served. storage/ is never exposed.
+# Serve only frontend static folders.
+# Never expose the storage directory.
 for folder in ("css", "js", "img"):
     path = settings.frontend_dir / folder
+
     if path.is_dir():
-        app.mount(f"/{folder}", StaticFiles(directory=path), name=folder)
+        app.mount(
+            f"/{folder}",
+            StaticFiles(directory=path),
+            name=folder,
+        )
 
 
 @app.get("/", include_in_schema=False)
